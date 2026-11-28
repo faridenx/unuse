@@ -15,6 +15,7 @@ local ScreenGui = Instance.new('ScreenGui');
 ProtectGui(ScreenGui);
 
 ScreenGui.Name = "LuxuriosHubsUiLibrary";
+ScreenGui.IgnoreGuiInset = true;
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global;
 ScreenGui.Parent = CoreGui;
 
@@ -2543,23 +2544,29 @@ do
             Library:SafeCallback(Dropdown.Changed, Dropdown.Value);
         end;
 
-        DropdownOuter.InputBegan:Connect(function(Input)
-            if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and not Library:MouseIsOverOpenedFrame() then
-                if ListOuter.Visible then
-                    Dropdown:CloseDropdown();
-                else
-                    Dropdown:OpenDropdown();
-                end;
+        local DropdownClick = Library:Create('TextButton', {
+            BackgroundTransparency = 1;
+            Text = '';
+            Size = UDim2.new(1, 0, 1, 0);
+            ZIndex = 9;
+            Parent = DropdownOuter;
+        });
+
+        DropdownClick.Activated:Connect(function()
+            if Library:MouseIsOverOpenedFrame() and not ListOuter.Visible then return end
+            if ListOuter.Visible then
+                Dropdown:CloseDropdown();
+            else
+                Dropdown:OpenDropdown();
             end;
         end);
-
         InputService.InputBegan:Connect(function(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            if IsActiveInput(Input.UserInputType) then
+                local px, py = Input.Position.X, Input.Position.Y
                 local AbsPos, AbsSize = ListOuter.AbsolutePosition, ListOuter.AbsoluteSize;
 
-                if Mouse.X < AbsPos.X or Mouse.X > AbsPos.X + AbsSize.X
-                    or Mouse.Y < (AbsPos.Y - 20 - 1) or Mouse.Y > AbsPos.Y + AbsSize.Y then
-
+                if px < AbsPos.X or px > AbsPos.X + AbsSize.X
+                    or py < (AbsPos.Y - 20 - 1) or py > AbsPos.Y + AbsSize.Y then
                     Dropdown:CloseDropdown();
                 end;
             end;
@@ -3493,11 +3500,17 @@ function Library:CreateWindow(...)
         function Tab:AddRightTabbox(Name)
             return Tab:AddTabbox({ Name = Name, Side = 2; });
         end;
+        
+        local TabClick = Library:Create('TextButton', {
+            BackgroundTransparency = 1;
+            Text = '';
+            Size = UDim2.new(1, 0, 1, 0);
+            ZIndex = 5;
+            Parent = TabButton;
+        });
 
-        TabButton.InputBegan:Connect(function(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseButton1 then
-                Tab:ShowTab();
-            end;
+        TabClick.Activated:Connect(function()
+            Tab:ShowTab();
         end);
 
         -- This was the first tab added, so we show it by default.
@@ -3531,11 +3544,9 @@ function Library:CreateWindow(...)
         Fading = true;
         Toggled = (not Toggled);
         ModalElement.Modal = Toggled;
+        Island.SetOpen(Toggled)   -- <<< อัปเดตข้อความ Open/Close
 
-        if Toggled then
-            Outer.Visible = true
-            Island.SetShown(false)
-        end
+        if Toggled then Outer.Visible = true end
 
         for _, Desc in next, Outer:GetDescendants() do
             local Properties = {};
@@ -3573,7 +3584,6 @@ function Library:CreateWindow(...)
 
         task.wait(FadeTime);
         Outer.Visible = Toggled;
-        Island.SetShown(not Toggled)
         Fading = false;
     end
     Library:GiveSignal(InputService.InputBegan:Connect(function(Input, Processed)
@@ -3599,6 +3609,7 @@ function Library:CreateIsland(Config)
     local Title = Config.Title or 'Interface'
     local H = 38
     local shown, hovered = false, false
+    local isOpen = false
     local Island = {}
 
     local TitleFont = Enum.Font.GothamSemibold
@@ -3698,7 +3709,7 @@ function Library:CreateIsland(Config)
             if type(Library.ToggleKeybind) == 'table' and Library.ToggleKeybind.Value then
                 key = Library.ToggleKeybind.Value;
             end
-            hintText = 'Open  ' .. key;
+            hintText = (isOpen and 'Close  ' or 'Open  ') .. key;
             hw = textW(hintText, 12, HintFont);
         end
 
@@ -3725,7 +3736,10 @@ function Library:CreateIsland(Config)
             Pill.Visible = false;
         end
     end
-
+    function Island.SetOpen(v)
+        isOpen = v;
+        fit();
+    end
     function Island.SetTitle(Text)
         Title = Text;
         TitleLabel.Text = Text;
